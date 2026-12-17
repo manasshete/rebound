@@ -2,6 +2,14 @@
 
 Rebound is a Stellar Testnet prototype for recovering paid API results after a worker restart. It buys a fixed-price fictional catalog, verifies the transfer and builds a report for 1,000 transcription minutes per month.
 
+## Open the operator console
+
+```powershell
+pnpm console
+```
+
+Open [the console](http://127.0.0.1:4322). Overview, Missions, Receipts and Controls are separate pages. The console reads local Testnet mission databases and shows pending, paid and completed records. It binds to loopback for local operator use. Run the live commands below to create records.
+
 ## Try the wallet-free replay
 
 ```powershell

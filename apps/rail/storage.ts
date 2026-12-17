@@ -39,6 +39,27 @@ export type Mission = {
   evidence: string | null
 }
 
+export type Settlement = { hash: string; ledger: number; event_index: number; amount: string }
+
+export function readSettlement(database: DatabaseSync, missionId: string) {
+  const row = database.prepare("SELECT hash, ledger, event_index, amount FROM mission_settlements WHERE mission_id = ?")
+    .get(missionId) as Settlement | undefined
+  return row && { ...row }
+}
+
+export function bookSettlement(database: DatabaseSync, missionId: string, settlement: Settlement) {
+  database.prepare(`
+    INSERT INTO mission_settlements (mission_id, hash, ledger, event_index, amount)
+    VALUES (?, ?, ?, ?, ?) ON CONFLICT (mission_id) DO NOTHING
+  `).run(missionId, settlement.hash, settlement.ledger, settlement.event_index, settlement.amount)
+  const stored = readSettlement(database, missionId)
+  if (!stored || stored.hash !== settlement.hash || stored.ledger !== settlement.ledger ||
+      stored.event_index !== settlement.event_index || stored.amount !== settlement.amount) {
+    throw new Error("Settlement differs from the payment already recorded for this mission")
+  }
+  return stored
+}
+
 export function openMissions(path: string) {
   const database = openDatabase(path)
   database.exec(`
@@ -53,7 +74,15 @@ export function openMissions(path: string) {
       available_before TEXT NOT NULL,
       dispatched_by INTEGER NOT NULL,
       evidence TEXT
-    )
+    );
+    CREATE TABLE IF NOT EXISTS mission_settlements (
+      mission_id TEXT PRIMARY KEY REFERENCES missions(id),
+      hash TEXT NOT NULL,
+      ledger INTEGER NOT NULL,
+      event_index INTEGER NOT NULL,
+      amount TEXT NOT NULL,
+      UNIQUE (hash, event_index)
+    );
   `)
   return database
 }
