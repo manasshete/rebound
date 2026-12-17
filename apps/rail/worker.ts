@@ -7,7 +7,7 @@ import { createEd25519Signer } from "@x402/stellar"
 import { ExactStellarScheme } from "@x402/stellar/exact/client"
 import { requiredEnv, testnetConfig } from "./config.ts"
 import { amount, assetBalance, ledger, network, passphrase } from "./stellar.ts"
-import { digest, openMissions } from "./storage.ts"
+import { bookSettlement, digest, openMissions, readSettlement } from "./storage.ts"
 import type { Mission } from "./storage.ts"
 import { validateQuote } from "./quote.ts"
 import { buildReport } from "./report.ts"
@@ -57,34 +57,45 @@ async function finishMission(mission: Mission) {
     console.log(mission.evidence)
     return
   }
+  let settlement = readSettlement(database, mission.id)
   const response = await fetchProvider(new URL(`/receipts/${mission.id}`, provider))
-  if (response.status !== 200) throw new Error("Review required. Settlement remains unproven and 0.10 stays reserved.")
+  if (response.status !== 200) {
+    throw new Error(settlement
+      ? "Payment is booked. Delivery is pending because the provider receipt is unavailable."
+      : "Review required. Settlement remains unproven and 0.10 stays reserved.")
+  }
   const { paymentId, hash, payload, digest: resultDigest } = await response.json()
   if (paymentId !== mission.id || typeof hash !== "string" || !/^[a-f0-9]{64}$/.test(hash)) {
     throw new Error("Invalid receipt. Review required.")
   }
-  const transfer = await ledger.pollTransaction(hash, { attempts: 10, sleepStrategy: () => 1000 })
-  if (transfer.status !== "SUCCESS" || transfer.txHash !== hash) throw new Error("Settlement remains unverified")
-  const events = humanizeEvents(transfer.events.contractEventsXdr.flat())
-  const transfers = events.flatMap((event, index) =>
-    event.contractId === contract && event.topics[0] === "transfer" ? [{ event, index }] : [],
-  )
-  const [match] = transfers
-  if (transfers.length !== 1 || match.event.topics[1] !== payer ||
-      match.event.topics[2] !== merchant || match.event.data !== BigInt(amount)) {
-    throw new Error("The final transaction does not contain one matching transfer")
+  if (settlement && settlement.hash !== hash) throw new Error("Receipt changed after payment was booked. Review required.")
+  if (!settlement) {
+    const transfer = await ledger.pollTransaction(hash, { attempts: 10, sleepStrategy: () => 1000 })
+    if (transfer.status !== "SUCCESS" || transfer.txHash !== hash) throw new Error("Settlement remains unverified")
+    const events = humanizeEvents(transfer.events.contractEventsXdr.flat())
+    const transfers = events.flatMap((event, index) =>
+      event.contractId === contract && event.topics[0] === "transfer" ? [{ event, index }] : [],
+    )
+    const [match] = transfers
+    if (transfers.length !== 1 || match.event.topics[1] !== payer ||
+        match.event.topics[2] !== merchant || match.event.data !== BigInt(amount)) {
+      throw new Error("The final transaction does not contain one matching transfer")
+    }
+    settlement = bookSettlement(database, mission.id, {
+      hash, ledger: transfer.ledger, event_index: match.index, amount,
+    })
   }
   const [payerAfter, merchantAfter] = await Promise.all([assetBalance(payer, asset), assetBalance(merchant, asset)])
   if (BigInt(mission.payer_before) - payerAfter !== BigInt(amount) ||
       merchantAfter - BigInt(mission.merchant_before) !== BigInt(amount)) {
-    throw new Error("Unexpected balance changes. Review required.")
+    throw new Error("Payment is booked. The live account balances need review.")
   }
   if (typeof payload !== "string" || digest(payload) !== resultDigest) {
-    throw new Error("Paid result digest mismatch. Review the existing receipt.")
+    throw new Error("Payment is booked. The paid result digest needs review.")
   }
   const evidence = {
-    mode: "live-testnet", planner: "scripted", paymentId, network, hash, ledger: transfer.ledger,
-    eventIndex: match.index, matchingTransfers: transfers.length, payer, merchant, contract,
+    mode: "live-testnet", planner: "scripted", paymentId, network, hash, ledger: settlement.ledger,
+    eventIndex: settlement.event_index, matchingTransfers: 1, payer, merchant, contract,
     asset: asset.getCode(), issuer: asset.getIssuer(), digest: resultDigest,
     balance: { available: String(payerAfter), reserved: "0", spent: amount },
     merchantBalance: { before: mission.merchant_before, after: String(merchantAfter) },
