@@ -42,8 +42,9 @@ export type Mission = {
 export type Settlement = { hash: string; ledger: number; event_index: number; amount: string }
 
 export function readSettlement(database: DatabaseSync, missionId: string) {
-  return database.prepare("SELECT hash, ledger, event_index, amount FROM mission_settlements WHERE mission_id = ?")
+  const row = database.prepare("SELECT hash, ledger, event_index, amount FROM mission_settlements WHERE mission_id = ?")
     .get(missionId) as Settlement | undefined
+  return row && { ...row }
 }
 
 export function bookSettlement(database: DatabaseSync, missionId: string, settlement: Settlement) {
