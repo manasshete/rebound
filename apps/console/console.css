@@ -43,6 +43,12 @@ i:not(.orbit i) { display: inline-block; width: .43rem; height: .43rem; border-r
 .button.primary { color: #0b170b; background: var(--accent); border-color: var(--accent); }
 .button.primary:hover { background: #d0ffc7; }
 .button.secondary { background: #101714e6; }
+button.button { font: inherit; font-weight: 650; color: inherit; cursor: pointer; }
+button.primary { color: #0b170b; }
+button:disabled { opacity: .55; cursor: default; }
+.wallet-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; }
+.wallet-grid .panel { border: 1px solid var(--line); }
+.check { display: flex; align-items: center; gap: .7rem; padding-block: 1rem; }
 .orbit { position: absolute; z-index: -1; inset: 0; pointer-events: none; overflow: hidden; background: radial-gradient(ellipse at 76% 54%, #40537475, transparent 45%), radial-gradient(ellipse at 100% 80%, #769e4c4d, transparent 51%), linear-gradient(110deg, #101914 26%, #101a1a 60%, #202539); }
 .orbit::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(#c6e1b711 1px, transparent 1px), linear-gradient(90deg,#c6e1b711 1px, transparent 1px); background-size: 34px 34px; mask-image: linear-gradient(90deg, transparent, #000 70%); }
 .orbit::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,#101914 8%, transparent 78%); }

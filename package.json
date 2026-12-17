@@ -7,16 +7,18 @@
     "node": ">=24"
   },
   "scripts": {
-    "console": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env node_modules/next/dist/bin/next dev apps/dashboard --webpack --hostname 127.0.0.1 --port 4323",
+    "console": "node apps/dashboard/launch.ts dev",
     "build": "next build apps/dashboard --webpack",
-    "start": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env node_modules/next/dist/bin/next start apps/dashboard --hostname 127.0.0.1 --port 4323",
+    "start": "node apps/dashboard/launch.ts start",
     "demo": "node apps/web/server.ts",
     "setup:live": "node apps/rail/setup.ts",
     "demo:live": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env apps/rail/demo.ts",
     "test": "node --env-file-if-exists=.env.postgres --test apps/rail/*.test.ts",
+    "test:wallet:live": "node --env-file=.env.postgres --env-file=.env.wallet-fixture apps/rail/wallet-live-check.ts",
     "check": "tsc --noEmit && tsc --noEmit -p apps/dashboard/tsconfig.json"
   },
   "dependencies": {
+    "@stellar/freighter-api": "6.0.1",
     "@stellar/stellar-sdk": "17.5.0",
     "@x402/core": "2.34.0",
     "@x402/stellar": "2.34.0",

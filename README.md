@@ -13,6 +13,24 @@ pnpm console
 
 Open [the Next.js console](http://127.0.0.1:4323). Overview, Missions, Receipts and Controls are separate pages. The console reads PostgreSQL and shows pending, paid and completed Testnet records. It binds to loopback for local operator use. Run the live commands below to create records.
 
+## Connect a wallet and test a live purchase
+
+1. Switch Freighter to Stellar Testnet. Use [Stellar Lab](https://lab.stellar.org/) to fund your wallet with Testnet XLM for fees and add the USDC trustline for issuer `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`. Claim Testnet USDC from the [Circle faucet](https://faucet.circle.com/).
+2. Provision a separate payer and merchant. Setup creates and activates both accounts with Friendbot and prepares their USDC trustlines. The payer starts with zero USDC.
+
+   ```powershell
+   $env:REBOUND_ENV_FILE = '.env.wallet'
+   pnpm setup:live --usdc
+   pnpm console
+   ```
+
+3. Open [Wallet](http://127.0.0.1:4323/wallet) in the browser where Freighter is installed. Connect, review the 1.00 Testnet USDC deposit and approve the exact transaction in your wallet. Wait until the original funding hash confirms.
+4. Choose **Run live purchase**. The dedicated payer spends 0.10 Testnet USDC and leaves 0.90. Select **Restart the worker after settlement** to test recovery from the same order. The mission page links to Stellar Explorer.
+
+The wallet page is loopback-only and never receives your wallet seed. Provision a fresh dedicated payer for each independent run. If a deposit is submitted with an unclear outcome, use **Check funding status** to look up that hash.
+
+To verify the same backend without a browser extension, set `$env:REBOUND_ENV_FILE = '.env.wallet-fixture'` and run `pnpm setup:live --wallet-fixture`. Build with `pnpm build` and start a separate server with `pnpm start --fixture`. In another terminal, run `pnpm test:wallet:live`. This sends real Testnet transactions using a disposable REBOUNDTEST wallet, checks the deposit on the ledger, and verifies that retrying the mission returns the same order.
+
 ## Try the wallet-free replay
 
 ```powershell
@@ -42,4 +60,4 @@ pnpm check
 pnpm test
 ```
 
-See [compatibility and live evidence](docs/compatibility.md), the [recorded recovery receipt](docs/recovery-run.json), and the [full project plan](Rebound-Plan.md). This local milestone uses classic Testnet accounts with server-enforced constraints. Freighter, delegated Soroban enforcement, the model-driven planner and hosted deployment are remaining work.
+See [compatibility and live evidence](docs/compatibility.md), the [recorded recovery receipt](docs/recovery-run.json), and the [full project plan](Rebound-Plan.md). This local milestone uses classic Testnet accounts with server-enforced constraints. Delegated Soroban enforcement, the model-driven planner and hosted deployment are remaining work.

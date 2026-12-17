@@ -14,7 +14,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <header className="header"><div className="wrap mast">
       <Link className="wordmark" href="/" aria-label="Rebound overview"><span className="mark" aria-hidden="true">↶</span>Rebound</Link>
       <nav aria-label="Main navigation">
-        <Link href="/missions">Missions</Link><Link href="/receipts">Receipts</Link><Link href="/controls">Controls</Link>
+        <Link href="/missions">Missions</Link><Link href="/receipts">Receipts</Link><Link href="/controls">Controls</Link><Link href="/wallet">Wallet</Link>
       </nav>
       <span className="network"><i />Stellar Testnet</span>
     </div></header>
