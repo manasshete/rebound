@@ -25,13 +25,17 @@
     "next": "16",
     "pg": "8.23.1",
     "react": "19",
-    "react-dom": "19"
+    "react-dom": "19",
+    "snarkjs": "0.8.0"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
     "@types/pg": "8.23.1",
     "@types/react": "19",
     "@types/react-dom": "19",
+    "@types/snarkjs": "0.7.9",
+    "circom2": "0.2.23",
+    "circomlib": "2.0.5",
     "typescript": "5.9.3"
   }
 }

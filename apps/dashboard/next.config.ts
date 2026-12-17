@@ -4,7 +4,7 @@ const config: NextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   poweredByHeader: false,
-  serverExternalPackages: ["pg", "@stellar/stellar-sdk"],
+  serverExternalPackages: ["pg", "@stellar/stellar-sdk", "snarkjs"],
   async headers() {
     return [{ source: "/:path*", headers: [
       { key: "X-Content-Type-Options", value: "nosniff" },

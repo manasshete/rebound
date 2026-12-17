@@ -24,13 +24,13 @@ export async function POST(request: Request) {
         Number(request.headers.get("content-length")) > 32_768) return json({ error: "Invalid request." }, 422)
     const text = await request.text()
     if (text.length > 32_768) return json({ error: "Invalid request." }, 422)
-    const data = JSON.parse(text) as { action?: string; owner?: string; id?: string; signedXdr?: string; crash?: boolean; pqSignature?: unknown }
+    const data = JSON.parse(text) as { action?: string; owner?: string; id?: string; signedXdr?: string; crash?: boolean; pqSignature?: unknown; zkProof?: unknown }
     if (data.action === "quote" && typeof data.owner === "string") return json(await quoteFunding(data.owner))
     if (typeof data.id !== "string") return json({ error: "Missing funding request." }, 422)
     if (data.action === "submit" && typeof data.signedXdr === "string") {
-      return json(await submitFunding(data.id, data.signedXdr, data.pqSignature))
+      return json(await submitFunding(data.id, data.signedXdr, data.pqSignature, data.zkProof))
     }
-    if (data.action === "authorize") return json(await authorizeFunding(data.id, data.pqSignature))
+    if (data.action === "authorize") return json(await authorizeFunding(data.id, data.pqSignature, data.zkProof))
     if (data.action === "status") return json(await checkFunding(data.id))
     if (data.action === "run") {
       const funding = await checkFunding(data.id)

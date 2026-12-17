@@ -6,7 +6,7 @@ import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/frei
 const testnet = "Test SDF Network ; September 2015"
 const sessionKey = "rebound.testnet.funding"
 type Status = { id: string; state: "QUOTED" | "SUBMITTED" | "CONFIRMED"; hash?: string }
-type Quote = Status & { owner: string; payer: string; asset: string; issuer: string; amount: string; fee: string; unsignedXdr: string; pqChallenge: string | null }
+type Quote = Status & { owner: string; payer: string; asset: string; issuer: string; amount: string; fee: string; unsignedXdr: string; pqChallenge: string | null; zkChallenge: string | null }
 
 async function api<T>(data: Record<string, string | boolean>) {
   const response = await fetch("/api/wallet", {
@@ -35,6 +35,7 @@ export default function WalletFunding() {
   const [busy, setBusy] = useState(false)
   const [crash, setCrash] = useState(false)
   const [pqSignature, setPqSignature] = useState("")
+  const [zkProof, setZkProof] = useState("")
   useEffect(() => {
     setFundingId(sessionStorage.getItem(sessionKey) ?? "")
   }, [])
@@ -64,6 +65,7 @@ export default function WalletFunding() {
         <button className="button primary" disabled={busy || !owner || (funding && funding.state !== "QUOTED")}
           onClick={() => run(async () => {
             setPqSignature("")
+            setZkProof("")
             setQuote(await api<Quote>({ action: "quote", owner }))
           })}>Review deposit</button>
       </div>
@@ -82,8 +84,16 @@ export default function WalletFunding() {
           <label>Approval signature (base64url)<textarea rows={3} maxLength={4412}
             value={pqSignature} onChange={event => setPqSignature(event.target.value)} /></label>
         </fieldset>}
+        {quote.zkChallenge && <fieldset className="checkout-control">
+          <legend>Zero-knowledge credential proof</legend>
+          <p>Generate a proof for the public challenge with your enrolled credential.</p>
+          <label>Public challenge<input type="text" readOnly value={quote.zkChallenge} /></label>
+          <label>Proof bundle (JSON)<textarea rows={4} maxLength={8000}
+            value={zkProof} onChange={event => setZkProof(event.target.value)} /></label>
+        </fieldset>}
         <button className="button primary" disabled={busy} onClick={() => run(async () => {
-          await api({ action: "authorize", id: quote.id, pqSignature: pqSignature.trim() })
+          const controls = { pqSignature: pqSignature.trim(), zkProof: zkProof.trim() }
+          await api({ action: "authorize", id: quote.id, ...controls })
           if (await readWallet() !== quote.owner) throw new Error("The wallet account changed. Reconnect and review a new deposit.")
           const signed = await signTransaction(quote.unsignedXdr, { networkPassphrase: testnet, address: quote.owner })
           if (signed.error || !signed.signedTxXdr || signed.signerAddress !== quote.owner) {
@@ -91,7 +101,7 @@ export default function WalletFunding() {
           }
           sessionStorage.setItem(sessionKey, quote.id)
           setFundingId(quote.id)
-          setFunding(await api<Status>({ action: "submit", id: quote.id, signedXdr: signed.signedTxXdr, pqSignature: pqSignature.trim() }))
+          setFunding(await api<Status>({ action: "submit", id: quote.id, signedXdr: signed.signedTxXdr, ...controls }))
         })}>Sign and submit deposit</button>
       </>}
       {fundingId && <div className="actions"><button className="button secondary" disabled={busy} onClick={() => run(async () =>
