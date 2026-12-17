@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore how Rebound recovers a paid result after an agent restarts.">
+  <title>Rebound · Mission Control</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/demo.js" type="module"></script>
+</head>
+<body>
+  <header class="bar"><strong>Rebound</strong><a id="live" href="#evidence">Live run evidence</a></header>
+  <main>
+    <p class="mode">Illustrative replay · No funds used</p>
+    <h1>Recover the result.<br>Pay once.</h1>
+    <p class="intro">Compare five transcription APIs for 1,000 minutes a month. Try dropping the paid response and see how the agent recovers its original result.</p>
+    <div class="actions">
+      <button type="button" id="run">Run purchase</button>
+      <button type="button" id="crash">Drop paid response</button>
+      <button type="button" id="deny">Test 0.40 quote</button>
+    </div>
+    <div class="grid">
+      <section aria-labelledby="mission">
+        <h2 id="mission">Mission timeline</h2>
+        <ol id="timeline" aria-live="polite"><li>Ready to request a catalog quote.</li></ol>
+      </section>
+      <section aria-labelledby="budget">
+        <h2 id="budget">Demo budget</h2>
+        <dl>
+          <div><dt>Available</dt><dd id="available">1.00</dd></div>
+          <div><dt>Reserved</dt><dd id="reserved">0.00</dd></div>
+          <div><dt>Spent</dt><dd id="spent">0.00</dd></div>
+        </dl>
+        <p id="receipt" aria-live="polite">Waiting for a purchase.</p>
+      </section>
+    </div>
+    <section id="report" hidden aria-labelledby="report-title">
+      <h2 id="report-title">Transcription pricing report</h2>
+      <p id="recommendation"></p>
+      <table><thead><tr><th scope="col">Vendor</th><th scope="col">Monthly cost</th><th scope="col">Source</th></tr></thead><tbody id="rows"></tbody></table>
+    </section>
+    <section id="evidence" aria-labelledby="evidence-title">
+      <h2 id="evidence-title">Recorded Stellar Testnet run</h2>
+      <p id="recorded">Loading recorded evidence.</p>
+      <a id="transaction" hidden>View verified transfer</a>
+    </section>
+  </main>
+</body>
+</html>

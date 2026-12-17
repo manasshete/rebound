@@ -1,0 +1,59 @@
+{
+  "mode": "live-testnet",
+  "planner": "scripted",
+  "paymentId": "68c25937880da3b9d6f17358785081f9",
+  "network": "stellar:testnet",
+  "hash": "0194f2c930717339ba916a3383690cb6d957aba77fd1a506f2ff805e24a07da0",
+  "ledger": 6298988,
+  "eventIndex": 0,
+  "matchingTransfers": 1,
+  "payer": "GA6KCY7YE73JZDVRVHFUSXQ7OAG46C2KE7JYBRTTWTOBUATXEVJWERKS",
+  "merchant": "GCRA2OTAXL5LV2JBEORD77V3HPTMP3QUSQYIPWG4C6Q73TUPB4JLRISE",
+  "contract": "CD5VR4YZVEYOPBM3W5CN4VEQGY23QCBYVTQXB4HROJVUPZNWDDHCKRHE",
+  "asset": "REBOUNDTEST",
+  "issuer": "GAILIMQIM5RQVYHKZHWU3VX4DCQ4JGAZPG3MJKWNHXKNI56VG4PJGV64",
+  "digest": "01eda60e4c89943977d4a83e43dbe687b8dbd7f429eee617e744260c136c6d3f",
+  "balance": {
+    "available": "9000000",
+    "reserved": "0",
+    "spent": "1000000"
+  },
+  "merchantBalance": {
+    "before": "0",
+    "after": "1000000"
+  },
+  "dispatchedBy": 19740,
+  "completedBy": 26780,
+  "explorer": "https://stellar.expert/explorer/testnet/tx/0194f2c930717339ba916a3383690cb6d957aba77fd1a506f2ff805e24a07da0",
+  "report": {
+    "assumption": "1,000 minutes per month at fictional demo rates",
+    "recommended": "Pine Audio",
+    "rows": [
+      {
+        "name": "Pine Audio",
+        "monthlyCents": 2000,
+        "source": "catalog/v1 row 1"
+      },
+      {
+        "name": "Harbor Speech",
+        "monthlyCents": 3000,
+        "source": "catalog/v1 row 2"
+      },
+      {
+        "name": "Maple Transcript",
+        "monthlyCents": 4000,
+        "source": "catalog/v1 row 3"
+      },
+      {
+        "name": "Cedar Voice",
+        "monthlyCents": 6000,
+        "source": "catalog/v1 row 4"
+      },
+      {
+        "name": "Meadow Text",
+        "monthlyCents": 8000,
+        "source": "catalog/v1 row 5"
+      }
+    ]
+  }
+}
