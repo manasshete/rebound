@@ -1,25 +1,22 @@
 import assert from "node:assert/strict"
-import { mkdtemp, rm } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { randomBytes } from "node:crypto"
 import { test } from "node:test"
 import { once } from "node:events"
 import { startProvider } from "./provider.ts"
 import { digest, openOrders } from "./storage.ts"
 
-test("a restarted provider serves the original receipt and rejects changes or cross-session access", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "rebound-provider-"))
-  const databasePath = join(directory, "provider.sqlite")
-  const paymentId = "c".repeat(32)
-  const hash = "b".repeat(64)
+test("a restarted provider serves the original receipt and rejects changes or cross-session access", {
+  skip: !process.env.DATABASE_URL,
+}, async () => {
+  const paymentId = randomBytes(16).toString("hex")
+  const hash = randomBytes(32).toString("hex")
   const payload = '{"version":"v1"}'
-  const config = { payer: "buyer", asset: "demo", merchant: "merchant", facilitatorUrl: "https://unused.example",
-    databasePath, accessToken: "authorized-session" }
+  const config = { payer: `buyer-${paymentId}`, asset: "demo", merchant: "merchant", facilitatorUrl: "https://unused.example",
+    accessToken: "authorized-session" }
+  const database = await openOrders()
   try {
-    const database = openOrders(databasePath)
-    database.prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?)")
-      .run(paymentId, config.payer, digest("original-proof"), payload, hash, "saved-response")
-    database.close()
+    await database.query("INSERT INTO rebound_provider.orders VALUES ($1, $2, $3, $4, $5, $6)",
+      [paymentId, config.payer, digest("original-proof"), payload, hash, "saved-response"])
     const { server, url } = await startProvider(config)
     try {
       const receipt = new URL(`/receipts/${paymentId}`, url)
@@ -40,6 +37,6 @@ test("a restarted provider serves the original receipt and rejects changes or cr
       await closed
     }
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    await database.query("DELETE FROM rebound_provider.orders WHERE payment_id = $1", [paymentId])
   }
 })

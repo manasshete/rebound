@@ -3,22 +3,33 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@10.5.2",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "console": "node apps/console/server.ts",
+    "console": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env node_modules/next/dist/bin/next dev apps/dashboard --webpack --hostname 127.0.0.1 --port 4323",
+    "build": "next build apps/dashboard --webpack",
+    "start": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env node_modules/next/dist/bin/next start apps/dashboard --hostname 127.0.0.1 --port 4323",
     "demo": "node apps/web/server.ts",
     "setup:live": "node apps/rail/setup.ts",
-    "demo:live": "node --env-file-if-exists=.env apps/rail/demo.ts",
-    "test": "node --test apps/rail/*.test.ts apps/console/*.test.ts",
-    "check": "tsc --noEmit"
+    "demo:live": "node --env-file-if-exists=.env.postgres --env-file-if-exists=.env apps/rail/demo.ts",
+    "test": "node --env-file-if-exists=.env.postgres --test apps/rail/*.test.ts",
+    "check": "tsc --noEmit && tsc --noEmit -p apps/dashboard/tsconfig.json"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.5.0",
     "@x402/core": "2.34.0",
-    "@x402/stellar": "2.34.0"
+    "@x402/stellar": "2.34.0",
+    "next": "16",
+    "pg": "8.23.1",
+    "react": "19",
+    "react-dom": "19"
   },
   "devDependencies": {
     "@types/node": "24.10.1",
+    "@types/pg": "8.23.1",
+    "@types/react": "19",
+    "@types/react-dom": "19",
     "typescript": "5.9.3"
   }
 }

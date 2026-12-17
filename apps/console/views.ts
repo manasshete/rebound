@@ -1,6 +1,5 @@
 import type { ConsoleMission } from "./records.ts"
 
-const pages = [["/missions", "Missions"], ["/receipts", "Receipts"], ["/controls", "Controls"]] as const
 const html = (value: unknown) => String(value).replace(/[&<>"']/g,
   char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!)
 const token = (value: string) => {
@@ -9,22 +8,6 @@ const token = (value: string) => {
 }
 const dollars = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100)
 const short = (value: string) => `${html(value.slice(0, 10))}…${html(value.slice(-6))}`
-
-export function layout(path: string, title: string, body: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <meta name="description" content="Inspect Stellar Testnet payments and recovered results.">
-    <title>${html(title)} · Rebound</title><link rel="stylesheet" href="/console.css"></head>
-    <body><a class="skip" href="#main">Skip to content</a>
-    <header class="header"><div class="wrap mast">
-      <a class="wordmark" href="/" aria-label="Rebound overview"><span class="mark" aria-hidden="true">↶</span>Rebound</a>
-      <nav aria-label="Main navigation">${pages.map(([href, label]) =>
-        `<a href="${href}"${path.startsWith(href) ? ' aria-current="page"' : ""}>${label}</a>`).join("")}</nav>
-      <span class="network"><i></i>Stellar Testnet</span>
-    </div></header>
-    <main id="main" class="wrap">${body}</main>
-    <footer class="wrap footer"><a href="/">Rebound</a><span>Local operator console</span><a href="https://github.com/manasshete/rebound">GitHub ↗</a></footer></body></html>`
-}
 
 const heading = (eyebrow: string, title: string, text: string) =>
   `<section class="page-title"><p class="eyebrow">${eyebrow}</p><h1>${title}</h1><p class="lede">${text}</p></section>`
@@ -88,5 +71,5 @@ export function controls() {
     </div><section class="section panel"><h2>Operator commands</h2><dl class="details commands">
       <dt>Provision</dt><dd><code>pnpm setup:live</code></dd><dt>Run mission</dt><dd><code>pnpm demo:live</code></dd>
       <dt>Recover existing order</dt><dd><code>pnpm demo:live --recover</code></dd></dl>
-      <p>The console reads local mission databases. Provisioning and payments run from the terminal.</p></section>`
+      <p>The console reads PostgreSQL mission records. These commands provision an account, run a payment or recover an existing order.</p></section>`
 }

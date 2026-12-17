@@ -4,11 +4,14 @@ Rebound is a Stellar Testnet prototype for recovering paid API results after a w
 
 ## Open the operator console
 
+Set `DATABASE_URL` to a PostgreSQL database before starting the console or live worker. You can put it in a Git-ignored `.env.postgres` file. The processes create the `rebound_mission` and `rebound_provider` schemas on first use. An optional `PROVIDER_DATABASE_URL` lets the provider use a separate database.
+
 ```powershell
+pnpm install --frozen-lockfile
 pnpm console
 ```
 
-Open [the console](http://127.0.0.1:4322). Overview, Missions, Receipts and Controls are separate pages. The console reads local Testnet mission databases and shows pending, paid and completed records. It binds to loopback for local operator use. Run the live commands below to create records.
+Open [the Next.js console](http://127.0.0.1:4323). Overview, Missions, Receipts and Controls are separate pages. The console reads PostgreSQL and shows pending, paid and completed Testnet records. It binds to loopback for local operator use. Run the live commands below to create records.
 
 ## Try the wallet-free replay
 
@@ -28,11 +31,11 @@ pnpm setup:live
 pnpm demo:live --crash
 ```
 
-The purchase pays 0.10 REBOUNDTEST through the public x402 Testnet facilitator. The provider saves the original result and settlement hash to its own SQLite file. With `--crash`, the supervisor terminates the original worker and drops its response after that commit. A fresh worker retrieves the receipt, verifies the ledger event, and saves the report in the mission database. Both databases live under `artifacts/<payer-address>/`.
+The purchase pays 0.10 REBOUNDTEST through the public x402 Testnet facilitator. The provider saves the original result and settlement hash in PostgreSQL. With `--crash`, the supervisor terminates the original worker and drops its response after that commit. A fresh worker retrieves the receipt, verifies the ledger event, and saves the report in the mission schema. Previous SQLite runs remain in `artifacts/` and are outside the PostgreSQL console.
 
 Omit `--crash` to exercise normal delivery with a fresh payer. Use `pnpm demo:live --recover` to retrieve an existing mission. When the provider cannot prove settlement, recovery stops with the allowance reserved. The provider allows one order per payer in this local workspace.
 
-For an independent run you can keep separate Git-ignored environment files. For example, set `$env:REBOUND_ENV_FILE = '.env.second'`, run `pnpm setup:live`, then run `node --env-file=.env.second apps/rail/demo.ts --crash`.
+For an independent run you can keep separate Git-ignored environment files. Set `$env:REBOUND_ENV_FILE = '.env.second'`, run `pnpm setup:live`, then run `node --env-file=.env.postgres --env-file=.env.second apps/rail/demo.ts --crash`.
 
 ```powershell
 pnpm check

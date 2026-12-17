@@ -3,3 +3,6 @@ node_modules/
 .env.*
 !.env.example
 artifacts/
+.next/
+next-env.d.ts
+*.tsbuildinfo

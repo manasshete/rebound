@@ -2,7 +2,6 @@ import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import { once } from "node:events"
 import { existsSync } from "node:fs"
-import { mkdir } from "node:fs/promises"
 import { resolve, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Keypair } from "@stellar/stellar-sdk"
@@ -27,13 +26,11 @@ async function runDemo() {
     throw new Error("Use an HTTPS Testnet facilitator URL without credentials, a query, or a fragment")
   }
   const directory = resolve("artifacts", payer)
-  if (existsSync(join(directory, "attempt.json"))) {
+  if (existsSync(join(directory, "attempt.json")) || existsSync(join(directory, "missions.sqlite"))) {
     throw new Error("This payer belongs to an earlier payment harness. Use a fresh payer for the recovery demo.")
   }
-  await mkdir(directory, { recursive: true })
-  const database = openMissions(join(directory, "missions.sqlite"))
-  const existing = database.prepare("SELECT id FROM missions WHERE payer = ?").get(payer)
-  database.close()
+  const database = await openMissions()
+  const existing = (await database.query("SELECT id FROM rebound_mission.missions WHERE payer = $1", [payer])).rows[0]
   if (existing && !recover) throw new Error("This payer has a prior attempt. Use --recover to look up its receipt.")
   if (recover && !existing) throw new Error("There is no mission to recover for this payer")
 
@@ -42,7 +39,6 @@ async function runDemo() {
   let interrupted = false
   const provider = await startProvider({
     asset: contract, merchant, payer, accessToken, facilitatorUrl: facilitator.href,
-    databasePath: join(directory, "provider.sqlite"),
     afterSettlement: crash ? () => {
       interrupted = child?.kill("SIGKILL") ?? false
       console.log("Provider saved the settlement and dropped the response. Supervisor terminated the worker.")
@@ -65,7 +61,6 @@ async function runDemo() {
       ...process.env,
       PAYER_SECRET: mode === "pay" ? process.env.PAYER_SECRET : undefined,
       REBOUND_PAYER: payer,
-      REBOUND_RUN_DIR: directory,
       REBOUND_PROVIDER_URL: provider.url,
       REBOUND_ACCESS_TOKEN: accessToken,
     }

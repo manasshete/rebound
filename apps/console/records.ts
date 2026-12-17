@@ -1,8 +1,5 @@
-import { readdirSync, existsSync } from "node:fs"
-import { join } from "node:path"
-import { DatabaseSync } from "node:sqlite"
 import type { Mission } from "../rail/storage.ts"
-import { readSettlement } from "../rail/storage.ts"
+import { openMissions } from "../rail/storage.ts"
 import { amount } from "../rail/stellar.ts"
 import type { buildReport } from "../rail/report.ts"
 
@@ -16,21 +13,16 @@ type Evidence = {
   report: ReturnType<typeof buildReport>
 }
 
-export function readMissions(directory: string) {
-  if (!existsSync(directory)) return []
-  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-    if (!entry.isDirectory() || !/^G[A-Z2-7]{55}$/.test(entry.name)) return []
-    const file = join(directory, entry.name, "missions.sqlite")
-    if (!existsSync(file)) return []
-    const database = new DatabaseSync(file, { readOnly: true })
-    try {
-      database.exec("PRAGMA busy_timeout = 1500")
-      const mission = database.prepare("SELECT * FROM missions WHERE payer = ?").get(entry.name) as Mission | undefined
-      if (!mission || !/^[a-f0-9]{32}$/.test(mission.id)) return []
-      const supportsSettlement = database.prepare(
-        "SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'mission_settlements'",
-      ).get()
-      const settlement = supportsSettlement ? readSettlement(database, mission.id) : undefined
+export async function readMissions(id?: string) {
+  const database = await openMissions()
+  const { rows } = await database.query<Mission & { hash: string | null; ledger: number; amount: string }>(`
+    SELECT m.*, s.hash, s.ledger, s.amount FROM rebound_mission.missions m
+    LEFT JOIN rebound_mission.settlements s ON s.mission_id = m.id
+    WHERE ($1::text IS NULL OR m.id = $1) ORDER BY m.created_at DESC LIMIT 100
+  `, [id ?? null])
+  return rows.flatMap(mission => {
+      if (!/^[a-f0-9]{32}$/.test(mission.id)) return []
+      const settlement = mission.hash ? { hash: mission.hash, ledger: mission.ledger, amount: mission.amount } : undefined
       const evidence: Evidence | null = mission.evidence && mission.state === "COMPLETE"
         ? JSON.parse(mission.evidence) : null
       const payment = settlement ?? (evidence ? { hash: evidence.hash, ledger: evidence.ledger, amount } : undefined)
@@ -44,10 +36,7 @@ export function readMissions(directory: string) {
           spent: payment?.amount ?? "0",
         },
       }]
-    } finally {
-      database.close()
-    }
-  }).sort((a, b) => a.id.localeCompare(b.id))
+  })
 }
 
-export type ConsoleMission = ReturnType<typeof readMissions>[number]
+export type ConsoleMission = Awaited<ReturnType<typeof readMissions>>[number]

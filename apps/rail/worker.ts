@@ -1,5 +1,4 @@
 import { randomBytes } from "node:crypto"
-import { join } from "node:path"
 import { Keypair, humanizeEvents } from "@stellar/stellar-sdk"
 import { x402Client } from "@x402/core/client"
 import { decodePaymentRequiredHeader, encodePaymentSignatureHeader } from "@x402/core/http"
@@ -13,12 +12,13 @@ import { validateQuote } from "./quote.ts"
 import { buildReport } from "./report.ts"
 
 const { payer, merchant, asset, contract } = testnetConfig(requiredEnv("REBOUND_PAYER"))
-const directory = requiredEnv("REBOUND_RUN_DIR")
-const database = openMissions(join(directory, "missions.sqlite"))
+const database = await openMissions()
 const provider = new URL(requiredEnv("REBOUND_PROVIDER_URL"))
 const authorization = `Bearer ${requiredEnv("REBOUND_ACCESS_TOKEN")}`
 const mode = process.argv[2]
-const missionForPayer = database.prepare("SELECT * FROM missions WHERE payer = ?")
+const missionForPayer = async () => (await database.query<Mission>(
+  "SELECT * FROM rebound_mission.missions WHERE payer = $1", [payer],
+)).rows[0]
 const fetchProvider = (path: URL, headers: Record<string, string> = {}) => fetch(path, {
   headers: { authorization, ...headers }, redirect: "error", signal: AbortSignal.timeout(70_000),
 })
@@ -41,10 +41,10 @@ async function beginMission() {
   })
   const signature = encodePaymentSignatureHeader(await client.createPaymentPayload(quote))
   const id = randomBytes(16).toString("hex")
-  database.prepare(`
-    INSERT INTO missions (id, payer, merchant, asset, state, payer_before, merchant_before, available_before, dispatched_by)
-    VALUES (?, ?, ?, ?, 'IN_FLIGHT', ?, ?, ?, ?)
-  `).run(id, payer, merchant, contract, String(payerBefore), String(merchantBefore), String(payerBefore), process.pid)
+  await database.query(`
+    INSERT INTO rebound_mission.missions (id, payer, merchant, asset, state, payer_before, merchant_before, available_before, dispatched_by)
+    VALUES ($1, $2, $3, $4, 'IN_FLIGHT', $5, $6, $7, $8)
+  `, [id, payer, merchant, contract, String(payerBefore), String(merchantBefore), String(payerBefore), process.pid])
   console.log(`Worker ${process.pid} reserved 0.10 and dispatched order ${id}`)
   const response = await fetchProvider(provider, { "PAYMENT-SIGNATURE": signature, "REBOUND-PAYMENT-ID": id })
   await response.body?.cancel()
@@ -57,7 +57,7 @@ async function finishMission(mission: Mission) {
     console.log(mission.evidence)
     return
   }
-  let settlement = readSettlement(database, mission.id)
+  let settlement = await readSettlement(database, mission.id)
   const response = await fetchProvider(new URL(`/receipts/${mission.id}`, provider))
   if (response.status !== 200) {
     throw new Error(settlement
@@ -81,7 +81,7 @@ async function finishMission(mission: Mission) {
         match.event.topics[2] !== merchant || match.event.data !== BigInt(amount)) {
       throw new Error("The final transaction does not contain one matching transfer")
     }
-    settlement = bookSettlement(database, mission.id, {
+    settlement = await bookSettlement(database, mission.id, {
       hash, ledger: transfer.ledger, event_index: match.index, amount,
     })
   }
@@ -103,20 +103,18 @@ async function finishMission(mission: Mission) {
     explorer: `https://stellar.expert/explorer/testnet/tx/${hash}`, report: buildReport(payload),
   }
   const content = JSON.stringify(evidence, null, 2)
-  database.prepare("UPDATE missions SET state = 'COMPLETE', evidence = ? WHERE id = ? AND state = 'IN_FLIGHT'")
-    .run(content, mission.id)
+  await database.query("UPDATE rebound_mission.missions SET state = 'COMPLETE', evidence = $1 WHERE id = $2 AND state = 'IN_FLIGHT'",
+    [content, mission.id])
   console.log(content)
 }
 
 try {
-  const existing = missionForPayer.get(payer) as Mission | undefined
+  const existing = await missionForPayer()
   if (!existing && mode === "pay") await beginMission()
-  const mission = missionForPayer.get(payer) as Mission | undefined
+  const mission = await missionForPayer()
   if (!mission) throw new Error("No durable mission to recover")
   await finishMission(mission)
 } catch (error) {
   console.error(error instanceof Error ? error.message : "Worker failed")
   process.exitCode = 1
-} finally {
-  database.close()
 }

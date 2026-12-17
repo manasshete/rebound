@@ -33,14 +33,17 @@ export async function startProvider(config: {
   payer: string
   accessToken: string
   facilitatorUrl: string
-  databasePath: string
   afterSettlement?: () => void
 }) {
   const facilitator = new HTTPFacilitatorClient({ url: config.facilitatorUrl, timeoutMs: 30_000 })
   const resourceServer = new x402ResourceServer(facilitator)
     .register(network, new ExactStellarScheme())
-  const database = openOrders(config.databasePath)
-  const lookup = database.prepare("SELECT * FROM orders WHERE payment_id = ? AND buyer = ?")
+  const database = await openOrders()
+  async function lookup(paymentId: string) {
+    return (await database.query<Order>(
+      "SELECT * FROM rebound_provider.orders WHERE payment_id = $1 AND buyer = $2", [paymentId, config.payer],
+    )).rows[0]
+  }
   let requirements: ReturnType<typeof resourceServer.buildPaymentRequirements> | undefined
   let currentTerms: PaymentRequirements | undefined
   let url: string
@@ -58,7 +61,7 @@ export async function startProvider(config: {
 
     try {
       if (lookupId) {
-        const order = lookup.get(lookupId, config.payer) as Order | undefined
+        const order = await lookup(lookupId)
         if (!order?.hash) {
           response.writeHead(order ? 202 : 404).end()
           return
@@ -90,7 +93,7 @@ export async function startProvider(config: {
         return
       }
       const proofDigest = digest(proof)
-      const previous = lookup.get(paymentId, config.payer) as Order | undefined
+      const previous = await lookup(paymentId)
       if (previous) {
         if (previous.proof_digest !== proofDigest) response.writeHead(409).end()
         else if (previous.settlement_header) sendPaid(previous.settlement_header, previous.payload)
@@ -104,10 +107,11 @@ export async function startProvider(config: {
       const payload = decodePaymentSignatureHeader(proof)
       const terms = currentTerms
       const preparedResult = JSON.stringify(catalog)
-      const claimed = database.prepare(
-        "INSERT OR IGNORE INTO orders (payment_id, buyer, proof_digest, payload) VALUES (?, ?, ?, ?)",
-      ).run(paymentId, config.payer, proofDigest, preparedResult)
-      if (claimed.changes !== 1) {
+      const claimed = await database.query(
+        "INSERT INTO rebound_provider.orders (payment_id, buyer, proof_digest, payload) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING",
+        [paymentId, config.payer, proofDigest, preparedResult],
+      )
+      if (claimed.rowCount !== 1) {
         response.writeHead(409).end("This payer already has an order")
         return
       }
@@ -122,8 +126,8 @@ export async function startProvider(config: {
         return
       }
       const header = encodePaymentResponseHeader(receipt)
-      database.prepare("UPDATE orders SET hash = ?, settlement_header = ? WHERE payment_id = ?")
-        .run(receipt.transaction, header, paymentId)
+      await database.query("UPDATE rebound_provider.orders SET hash = $1, settlement_header = $2 WHERE payment_id = $3 AND buyer = $4",
+        [receipt.transaction, header, paymentId, config.payer])
       if (config.afterSettlement) {
         config.afterSettlement()
         response.destroy()
@@ -141,7 +145,6 @@ export async function startProvider(config: {
       }).end(payload)
     }
   })
-  server.once("close", () => database.close())
   server.listen(0, "127.0.0.1")
   await once(server, "listening")
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}${catalogPath}`
