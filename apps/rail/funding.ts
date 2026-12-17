@@ -4,13 +4,14 @@ import { requiredEnv, testnetConfig } from "./config.ts"
 import { assetBalance, horizon, passphrase } from "./stellar.ts"
 import { migrate } from "./postgres.ts"
 import { openMissions } from "./storage.ts"
+import { checkoutPqPolicy, pqChallenge, verifyCheckoutPq } from "./checkout-pq.ts"
 
 export const fundingAmount = "1.00"
 const fundingUnits = 10_000_000n
 const timeoutSeconds = 180
 type Funding = {
   id: string; payer: string; owner: string; asset: string; xdr: string; hash: string
-  state: "QUOTED" | "SUBMITTED" | "CONFIRMED"; expires_at: Date
+  state: "QUOTED" | "SUBMITTED" | "CONFIRMED"; expires_at: Date; pq_policy: string
 }
 
 export function fundingConfig() {
@@ -30,6 +31,7 @@ async function fundingDatabase() {
       state TEXT NOT NULL CHECK (state IN ('QUOTED', 'SUBMITTED', 'CONFIRMED')),
       expires_at TIMESTAMPTZ NOT NULL
     );
+    ALTER TABLE rebound_mission.funding ADD COLUMN IF NOT EXISTS pq_policy TEXT NOT NULL DEFAULT 'disabled-v1';
   `)
   return database
 }
@@ -42,14 +44,22 @@ export async function quoteFunding(owner: string) {
   if (!/^G[A-Z2-7]{55}$/.test(owner)) throw new Error("Connect a classic Stellar Testnet account")
   Keypair.fromPublicKey(owner)
   const { payer, merchant, asset, contract } = fundingConfig()
+  const pq = checkoutPqPolicy()
+  if (pq && pq.owner !== owner) throw new Error("Checkout security policy is enrolled for a different wallet.")
   if (owner === payer || owner === merchant || owner === asset.getIssuer()) throw new Error("Use a separate Testnet wallet")
   const database = await fundingDatabase()
   if ((await database.query("SELECT 1 FROM rebound_mission.missions WHERE payer = $1", [payer])).rowCount) {
     throw new Error("The configured payer already has an order. Provision a fresh payer for a new mission.")
   }
   const existing = (await database.query<Funding>("SELECT * FROM rebound_mission.funding WHERE payer = $1", [payer])).rows[0]
-  const reviewed = (row: Funding) => ({ ...fundingStatus(row), owner, asset: asset.getCode(),
-    issuer: asset.getIssuer(), amount: fundingAmount, fee: "0.0010000", unsignedXdr: row.xdr })
+  const reviewed = (row: Funding) => {
+    if (row.pq_policy !== (pq?.id ?? "disabled-v1")) {
+      throw new Error("Checkout security policy changed. Request a new quote after this quote expires.")
+    }
+    return { ...fundingStatus(row), owner, asset: asset.getCode(),
+      issuer: asset.getIssuer(), amount: fundingAmount, fee: "0.0010000", unsignedXdr: row.xdr,
+      pqChallenge: pq ? pqChallenge(row, pq).toString("base64url") : null }
+  }
   if (existing && existing.state === "QUOTED" && existing.expires_at > new Date()) {
     if (existing.owner !== owner || existing.asset !== contract) throw new Error("This payer already has a funding request")
     return reviewed(existing)
@@ -66,14 +76,14 @@ export async function quoteFunding(owner: string) {
     .build()
   const expires = new Date(Number(transaction.timeBounds!.maxTime) * 1000)
   const { rows } = await database.query<Funding>(`
-    INSERT INTO rebound_mission.funding (id,payer,owner,asset,xdr,hash,state,expires_at)
-    VALUES ($1,$2,$3,$4,$5,$6,'QUOTED',$7)
+    INSERT INTO rebound_mission.funding (id,payer,owner,asset,xdr,hash,state,expires_at,pq_policy)
+    VALUES ($1,$2,$3,$4,$5,$6,'QUOTED',$7,$8)
     ON CONFLICT (payer) DO UPDATE SET
       id = EXCLUDED.id, owner = EXCLUDED.owner, asset = EXCLUDED.asset, xdr = EXCLUDED.xdr,
-      hash = EXCLUDED.hash, expires_at = EXCLUDED.expires_at
+      hash = EXCLUDED.hash, expires_at = EXCLUDED.expires_at, pq_policy = EXCLUDED.pq_policy
     WHERE rebound_mission.funding.state = 'QUOTED' AND rebound_mission.funding.expires_at <= NOW()
     RETURNING *
-  `, [randomBytes(16).toString("hex"), payer, owner, contract, transaction.toXDR(), Buffer.from(transaction.hash()).toString("hex"), expires])
+  `, [randomBytes(16).toString("hex"), payer, owner, contract, transaction.toXDR(), Buffer.from(transaction.hash()).toString("hex"), expires, pq?.id ?? "disabled-v1"])
   if (!rows[0]) throw new Error("Another funding request is already active. Refresh and try again.")
   return reviewed(rows[0])
 }
@@ -116,9 +126,17 @@ export async function checkFunding(id: string) {
   return fundingStatus(row)
 }
 
-export async function submitFunding(id: string, signedXdr: string) {
+export async function authorizeFunding(id: string, pqSignature: unknown) {
+  const { row } = await findFunding(id)
+  if (row.state !== "QUOTED" || row.expires_at <= new Date()) throw new Error("Funding quote expired or already submitted.")
+  verifyCheckoutPq(row, row.pq_policy, pqSignature)
+  return { authorized: true }
+}
+
+export async function submitFunding(id: string, signedXdr: string, pqSignature?: unknown) {
   const { database, row } = await findFunding(id)
   if (row.state !== "QUOTED") return checkFunding(id)
+  verifyCheckoutPq(row, row.pq_policy, pqSignature)
   const transaction = validateSignedFunding(signedXdr, row.hash, row.owner)
   const claim = await database.query(`
     UPDATE rebound_mission.funding SET state = 'SUBMITTED'

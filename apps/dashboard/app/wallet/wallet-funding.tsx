@@ -6,7 +6,7 @@ import { getNetworkDetails, requestAccess, signTransaction } from "@stellar/frei
 const testnet = "Test SDF Network ; September 2015"
 const sessionKey = "rebound.testnet.funding"
 type Status = { id: string; state: "QUOTED" | "SUBMITTED" | "CONFIRMED"; hash?: string }
-type Quote = Status & { owner: string; payer: string; asset: string; issuer: string; amount: string; fee: string; unsignedXdr: string }
+type Quote = Status & { owner: string; payer: string; asset: string; issuer: string; amount: string; fee: string; unsignedXdr: string; pqChallenge: string | null }
 
 async function api<T>(data: Record<string, string | boolean>) {
   const response = await fetch("/api/wallet", {
@@ -34,6 +34,7 @@ export default function WalletFunding() {
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
   const [crash, setCrash] = useState(false)
+  const [pqSignature, setPqSignature] = useState("")
   useEffect(() => {
     setFundingId(sessionStorage.getItem(sessionKey) ?? "")
   }, [])
@@ -61,7 +62,10 @@ export default function WalletFunding() {
           setOwner(address)
         })}>{owner ? "Reconnect wallet" : "Connect Freighter"}</button>
         <button className="button primary" disabled={busy || !owner || (funding && funding.state !== "QUOTED")}
-          onClick={() => run(async () => setQuote(await api<Quote>({ action: "quote", owner })))}>Review deposit</button>
+          onClick={() => run(async () => {
+            setPqSignature("")
+            setQuote(await api<Quote>({ action: "quote", owner }))
+          })}>Review deposit</button>
       </div>
       {owner && <p className="mono id">{owner}</p>}
       {quote && (!funding || funding.state === "QUOTED") && <>
@@ -71,7 +75,15 @@ export default function WalletFunding() {
           <dt>Dedicated payer</dt><dd>{quote.payer}</dd>
           <dt>Fee limit</dt><dd>{quote.fee} XLM</dd>
         </dl>
+        {quote.pqChallenge && <fieldset className="checkout-control">
+          <legend>Post-quantum approval</legend>
+          <p>Sign the decoded challenge with the enrolled ML-DSA-65 approver.</p>
+          <label>Challenge (base64url)<textarea rows={3} readOnly value={quote.pqChallenge} /></label>
+          <label>Approval signature (base64url)<textarea rows={3} maxLength={4412}
+            value={pqSignature} onChange={event => setPqSignature(event.target.value)} /></label>
+        </fieldset>}
         <button className="button primary" disabled={busy} onClick={() => run(async () => {
+          await api({ action: "authorize", id: quote.id, pqSignature: pqSignature.trim() })
           if (await readWallet() !== quote.owner) throw new Error("The wallet account changed. Reconnect and review a new deposit.")
           const signed = await signTransaction(quote.unsignedXdr, { networkPassphrase: testnet, address: quote.owner })
           if (signed.error || !signed.signedTxXdr || signed.signerAddress !== quote.owner) {
@@ -79,7 +91,7 @@ export default function WalletFunding() {
           }
           sessionStorage.setItem(sessionKey, quote.id)
           setFundingId(quote.id)
-          setFunding(await api<Status>({ action: "submit", id: quote.id, signedXdr: signed.signedTxXdr }))
+          setFunding(await api<Status>({ action: "submit", id: quote.id, signedXdr: signed.signedTxXdr, pqSignature: pqSignature.trim() }))
         })}>Sign and submit deposit</button>
       </>}
       {fundingId && <div className="actions"><button className="button secondary" disabled={busy} onClick={() => run(async () =>
