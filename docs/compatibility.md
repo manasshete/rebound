@@ -22,6 +22,6 @@ The recovery harness adds separate durable SQLite files for the mission and prov
 
 Recovery covers response loss after the provider commit. If the facilitator may have submitted a payment before the provider saved the final hash, the order stays pending for review. Delegated Soroban enforcement and USDC compatibility remain unverified.
 
-A [second live recovery](https://stellar.expert/explorer/testnet/tx/8a4b04d4a412da92d0b2fac4b3a43e797e92715a3f4ea5db8796686d273ee07c) also completed with one matching transfer. A concurrent run on a separate payer received HTTP 502 without a settlement reference. It remained reserved and did not generate a replacement payment.
+Three of four live crash attempts recovered successfully. The [second recovery](https://stellar.expert/explorer/testnet/tx/8a4b04d4a412da92d0b2fac4b3a43e797e92715a3f4ea5db8796686d273ee07c) and [third recovery](https://stellar.expert/explorer/testnet/tx/d8f3f9c82a0470fba27a97912270ac0fbd196832a746633cdf6e32b84556712a) each verified one matching transfer. The other run received HTTP 502 without a settlement reference. A later lookup returned review required, with the allowance still reserved.
 
 The organizer's Rise In listing gives December 29 as the event end date. The exact submission cutoff and official rules still need confirmation on DoraHacks. [Rise In event listing](https://www.risein.com/programs/stellar-hacks-full-orbit)
