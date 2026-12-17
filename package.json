@@ -1,0 +1,21 @@
+{
+  "name": "rebound",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.5.2",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "demo:live": "node --env-file-if-exists=.env apps/rail/demo.ts",
+    "test": "node --test apps/rail/*.test.ts",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "@x402/core": "2.34.0",
+    "@x402/stellar": "2.34.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}
